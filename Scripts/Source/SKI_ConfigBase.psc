@@ -1,1323 +1,1272 @@
-scriptName SKI_ConfigBase extends SKI_QuestBase
+scriptname SKI_ConfigBase extends SKI_QuestBase
 
-;-- Properties --------------------------------------
-string property PageNameOrDefault
+; CONSTANTS ---------------------------------------------------------------------------------------
+
+string property		JOURNAL_MENU	= "Journal Menu"	autoReadonly
+string property		MENU_ROOT		= "_root.ConfigPanelFader.configPanel"	autoReadonly
+
+int property		STATE_DEFAULT	= 0		autoReadonly
+int property		STATE_RESET		= 1		autoReadonly
+int property		STATE_SLIDER	= 2		autoReadonly
+int property		STATE_MENU		= 3		autoReadonly
+int property		STATE_COLOR		= 4		autoReadonly
+int property		STATE_INPUT		= 5		autoReadonly
+
+int property		OPTION_TYPE_EMPTY	= 0x00		autoReadonly
+int property		OPTION_TYPE_HEADER	= 0x01		autoReadonly
+int property		OPTION_TYPE_TEXT	= 0x02		autoReadonly
+int property		OPTION_TYPE_TOGGLE	= 0x03		autoReadonly
+int property		OPTION_TYPE_SLIDER	= 0x04		autoReadonly
+int property		OPTION_TYPE_MENU	= 0x05		autoReadonly
+int property		OPTION_TYPE_COLOR	= 0x06		autoReadonly
+int property		OPTION_TYPE_KEYMAP	= 0x07		autoReadonly
+int property		OPTION_TYPE_INPUT	= 0x08		autoReadonly
+
+int property		OPTION_FLAG_NONE		= 0x00		autoReadonly
+int property		OPTION_FLAG_DISABLED	= 0x01		autoReadonly
+int property		OPTION_FLAG_HIDDEN		= 0x02		autoReadonly
+int property		OPTION_FLAG_WITH_UNMAP	= 0x04		autoReadonly
+
+int property		LEFT_TO_RIGHT	= 1		autoReadonly
+int property		TOP_TO_BOTTOM	= 2		autoReadonly
+
+string[] property MostRecentlyConfiguredMenuDialogOptions auto
+
+; PRIVATE VARIABLES -------------------------------------------------------------------------------
+
+SKI_ConfigManager	_configManager
+bool				_initialized		= false
+int					_configID			= -1
+string				_currentPage		= ""
+int					_currentPageNum		= 0			; 0 for "", real pages start at 1
+
+; Keep track of what we're doing at the moment for stupidity checks
+int					_state				= 0
+
+int					_cursorPosition		= 0
+int					_cursorFillMode		= 1			;LEFT_TO_RIGHT
+
+; Local buffers
+int[]				_optionFlagsBuf					; byte 1 type, byte 2 flags
+string[]			_textBuf
+string[]			_strValueBuf
+float[]				_numValueBuf
+
+float[]				_sliderParams
+int[]				_menuParams
+int[]				_colorParams
+
+int					_activeOption		= -1
+
+string				_infoText
+string				_inputStartText
+
+bool				_messageResult		= false
+bool				_waitForMessage		= false
+
+string[]			_stateOptionMap
+
+
+; PROPERTIES --------------------------------------------------------------------------------------
+
+string property		ModName auto
+
+string[] property	Pages auto
+
+string property		CurrentPage
 	string function get()
-		if _currentPage
-			return _currentPage
-		else
-			return "SKYUI_DEFAULT_PAGE"
-		endIf
+		return  _currentPage
 	endFunction
 endProperty
-String property CurrentPage
-	String function get()
 
-		return _currentPage
-	endFunction
-endproperty
-Int property OPTION_TYPE_INPUT
-	Int function get()
 
-		return 8
-	endFunction
-endproperty
-Int property OPTION_TYPE_KEYMAP
-	Int function get()
+; INITIALIZATION ----------------------------------------------------------------------------------
 
-		return 7
-	endFunction
-endproperty
-String property MENU_ROOT
-	String function get()
+event OnInit()
+	OnGameReload()
+endEvent
 
-		return "_root.ConfigPanelFader.configPanel"
-	endFunction
-endproperty
-Int property LEFT_TO_RIGHT
-	Int function get()
-
-		return 1
-	endFunction
-endproperty
-Int property OPTION_FLAG_WITH_UNMAP
-	Int function get()
-
-		return 4
-	endFunction
-endproperty
-Int property OPTION_TYPE_HEADER
-	Int function get()
-
-		return 1
-	endFunction
-endproperty
-Int property TOP_TO_BOTTOM
-	Int function get()
-
-		return 2
-	endFunction
-endproperty
-Int property OPTION_TYPE_EMPTY
-	Int function get()
-
-		return 0
-	endFunction
-endproperty
-Int property OPTION_TYPE_TOGGLE
-	Int function get()
-
-		return 3
-	endFunction
-endproperty
-Int property STATE_RESET
-	Int function get()
-
-		return 1
-	endFunction
-endproperty
-Int property OPTION_FLAG_DISABLED
-	Int function get()
-
-		return 1
-	endFunction
-endproperty
-String[] property Pages auto
-Int property STATE_COLOR
-	Int function get()
-
-		return 4
-	endFunction
-endproperty
-String property JOURNAL_MENU
-	String function get()
-
-		return "Journal Menu"
-	endFunction
-endproperty
-Int property OPTION_TYPE_MENU
-	Int function get()
-
-		return 5
-	endFunction
-endproperty
-Int property OPTION_FLAG_HIDDEN
-	Int function get()
-
-		return 2
-	endFunction
-endproperty
-Int property OPTION_TYPE_TEXT
-	Int function get()
-
-		return 2
-	endFunction
-endproperty
-Int property STATE_INPUT
-	Int function get()
-
-		return 5
-	endFunction
-endproperty
-Int property STATE_MENU
-	Int function get()
-
-		return 3
-	endFunction
-endproperty
-Int property OPTION_FLAG_NONE
-	Int function get()
-
-		return 0
-	endFunction
-endproperty
-Int property OPTION_TYPE_SLIDER
-	Int function get()
-
-		return 4
-	endFunction
-endproperty
-Int property OPTION_TYPE_COLOR
-	Int function get()
-
-		return 6
-	endFunction
-endproperty
-String property ModName auto
-Int property STATE_SLIDER
-	Int function get()
-
-		return 2
-	endFunction
-endproperty
-Int property STATE_DEFAULT
-	Int function get()
-
-		return 0
-	endFunction
-endproperty
-
-;-- Variables ---------------------------------------
-Bool _messageResult = false
-String _infoText
-Int _currentPageNum = 0
-String[] _textBuf
-Int _configID = -1
-SKI_ConfigManager _configManager
-Int[] _optionFlagsBuf
-String[] _strValueBuf
-String _inputStartText
-Int property _activeOption = -1 auto
-Int _state = 0
-String _currentPage = ""
-Bool _initialized = false
-Int[] _colorParams
-Float[] _sliderParams
-Int[] _menuParams
-Int _cursorFillMode = 1
-String[] _stateOptionMap
-Bool _waitForMessage = false
-Float[] _numValueBuf
-Int _cursorPosition = 0
-
-;-- Functions ---------------------------------------
-
-function SetTitleText(String a_text)
-	if ! McmRecorder_Player.IsPlayingRecording()
-		ui.InvokeString(self.JOURNAL_MENU, self.MENU_ROOT + ".setTitleText", a_text)
-	endIf
-endFunction
-
-function SetOptionFlagsST(Int a_flags, Bool a_noUpdate, String a_stateName)
-
-	if _state == self.STATE_RESET
-		self.Error("Cannot set option flags while in OnPageReset(). Pass flags to AddOption instead")
-		return 
-	endIf
-	Int index = self.GetStateOptionIndex(a_stateName)
-	if index < 0
-		self.Error("Cannot use SetOptionFlagsST outside a valid option state")
-		return 
-	endIf
-	self.SetOptionFlags(index, a_flags, a_noUpdate)
-endFunction
-
-function OnSelectST()
-{Called when a non-interactive state option has been selected}
-
-	; Empty function
-endFunction
-
-function OnHighlightST()
-{Called when highlighting a state option}
-
-	; Empty function
-endFunction
-
-function AddSliderOptionST(String a_stateName, String a_text, Float a_value, String a_formatString, Int a_flags)
-
-	self.AddOptionST(a_stateName, self.OPTION_TYPE_SLIDER, a_text, a_formatString, a_value, a_flags)
-endFunction
-
-function OnConfigClose()
-{Called when this config menu is closed}
-
-	; Empty function
-endFunction
-
-function SetSliderDialogRange(Float a_minValue, Float a_maxValue)
-
-	if _state != self.STATE_SLIDER
-		self.Error("Cannot set slider dialog params while outside OnOptionSliderOpen()")
-		return 
-	endIf
-	_sliderParams[2] = a_minValue
-	_sliderParams[3] = a_maxValue
-endFunction
-
-function SetKeyMapOptionValue(Int a_option, Int a_keyCode, Bool a_noUpdate)
-
-	Int index = a_option % 256
-	Int type = _optionFlagsBuf[index] % 256
-	if type != self.OPTION_TYPE_KEYMAP
-		Int pageIdx = a_option / 256 - 1
-		if pageIdx != -1
-			self.Error("Option type mismatch. Expected keymap option, page \"" + Pages[pageIdx] + "\", index " + index as String)
-		else
-			self.Error("Option type mismatch. Expected keymap option, page \"\", index " + index as String)
-		endIf
-		return 
-	endIf
-	self.SetOptionNumValue(index, a_keyCode as Float, a_noUpdate)
-endFunction
-
-function SetKeyMapOptionValueST(Int a_keyCode, Bool a_noUpdate, String a_stateName)
-
-	Int index = self.GetStateOptionIndex(a_stateName)
-	if index < 0
-		self.Error("Cannot use SetKeyMapOptionValueST outside a valid option state")
-		return 
-	endIf
-	self.SetKeyMapOptionValue(index, a_keyCode, a_noUpdate)
-endFunction
-
-function OnInit()
-
-	self.OnGameReload()
-endFunction
-
-function OnOptionMenuAccept(Int a_option, Int a_index)
-{Called when a menu entry has been accepted}
-
-	; Empty function
-endFunction
-
-function OnOptionSliderOpen(Int a_option)
-{Called when a slider option has been selected}
-
-	; Empty function
-endFunction
-
-function OnPageReset(String a_page)
-{Called when a new page is selected, including the initial empty page}
-
-	; Empty function
-endFunction
-
-function SetTextOptionValueST(String a_value, Bool a_noUpdate, String a_stateName)
-
-	Int index = self.GetStateOptionIndex(a_stateName)
-	if index < 0
-		self.Error("Cannot use SetTextOptionValueST outside a valid option state")
-		return 
-	endIf
-	self.SetTextOptionValue(index, a_value, a_noUpdate)
-endFunction
-
-function OnMenuOpenST()
-{Called when a menu state option has been selected}
-
-	; Empty function
-endFunction
-
-function OnConfigManagerReady(String a_eventName, String a_strArg, Float a_numArg, Form a_sender)
-
-	SKI_ConfigManager newManager = a_sender as SKI_ConfigManager
-	if _configManager == newManager || newManager == none
-		return 
-	endIf
-	_configID = newManager.RegisterMod(self, ModName)
-	if _configID >= 0
-		_configManager = newManager
-		self.OnConfigRegister()
-		debug.Trace(self as String + ": Registered " + ModName + " at MCM.", 0)
-	endIf
-endFunction
-
-function SetInfoText(String a_text)
-
-	_infoText = a_text
-endFunction
-
-function SetInputDialogStartText(String a_text)
-
-	if _state != self.STATE_INPUT
-		self.Error("Cannot set input dialog params while outside OnOptionInputOpen()")
-		return 
-	endIf
-	_inputStartText = a_text
-endFunction
-
-function Error(String a_msg)
-
-	debug.Trace(self as String + " ERROR: " + a_msg, 0)
-endFunction
-
-function SetTextOptionValue(Int a_option, String a_value, Bool a_noUpdate)
-
-	Int index = a_option % 256
-	Int type = _optionFlagsBuf[index] % 256
-	if type != self.OPTION_TYPE_TEXT
-		Int pageIdx = a_option / 256 - 1
-		if pageIdx != -1
-			self.Error("Option type mismatch. Expected text option, page \"" + Pages[pageIdx] + "\", index " + index as String)
-		else
-			self.Error("Option type mismatch. Expected text option, page \"\", index " + index as String)
-		endIf
-		return 
-	endIf
-	self.SetOptionStrValue(index, a_value, a_noUpdate)
-endFunction
-
-function SetInputText(String a_text)
-
-	String optionState = _stateOptionMap[_activeOption % 256]
-	if optionState != ""
-		String oldState = self.GetState()
-		self.GotoState(optionState)
-		self.OnInputAcceptST(a_text)
-		self.GotoState(oldState)
-		McmRecorder_Recorder.RecordAction(self, ModName, PageNameOrDefault, "input", _activeOption, strValue = a_text, recordStringValue = true, recordOptionType = true)
-	else
-		self.OnOptionInputAccept(_activeOption, a_text)
-		McmRecorder_Recorder.RecordAction(self, ModName, PageNameOrDefault, "input", _activeOption, strValue = a_text, recordStringValue = true, recordOptionType = true)
-	endIf
-	_activeOption = -1
-endFunction
-
-function AddInputOptionST(String a_stateName, String a_text, String a_value, Int a_flags)
-
-	self.AddOptionST(a_stateName, self.OPTION_TYPE_INPUT, a_text, a_value, 0 as Float, a_flags)
-endFunction
-
-function AddKeyMapOptionST(String a_stateName, String a_text, Int a_keyCode, Int a_flags)
-	self.AddOptionST(a_stateName, self.OPTION_TYPE_KEYMAP, a_text, none, a_keyCode as Float, a_flags)
-endFunction
-
-function OnKeyMapChangeST(Int a_keyCode, String a_conflictControl, String a_conflictName)
-{Called when a key has been remapped for this state option}
-
-	; Empty function
-endFunction
-
-function OnConfigManagerReset(String a_eventName, String a_strArg, Float a_numArg, Form a_sender)
-
-	_configManager = none
-endFunction
-
-Int function AddInputOption(String a_text, String a_value, Int a_flags)
-
-	return self.AddOption(self.OPTION_TYPE_INPUT, a_text, a_value, 0 as Float, a_flags)
-endFunction
-
-function SelectOption(Int a_index)
-	String optionState = _stateOptionMap[a_index]
-	if optionState != ""
-		String oldState = self.GetState()
-		self.GotoState(optionState)
-		self.OnSelectST()
-		self.GotoState(oldState)
-		McmRecorder_Recorder.RecordAction(self, ModName, PageNameOrDefault, "clickable", (a_index + _currentPageNum * 256), stateName = optionState)
-	else
-		Int option = a_index + _currentPageNum * 256
-		McmRecorder_Recorder.RecordAction(self, ModName, PageNameOrDefault, "clickable", option)
-		self.OnOptionSelect(option)
-	endIf
-endFunction
-
-function SetInputOptionValueST(String a_value, Bool a_noUpdate, String a_stateName)
-
-	Int index = self.GetStateOptionIndex(a_stateName)
-	if index < 0
-		self.Error("Cannot use SetInputOptionValueST outside a valid option state")
-		return 
-	endIf
-	self.SetInputOptionValue(index, a_value, a_noUpdate)
-endFunction
-
-; Skipped compiler generated GotoState
-
-function SetOptionFlags(Int a_option, Int a_flags, Bool a_noUpdate)
-
-	if _state == self.STATE_RESET
-		self.Error("Cannot set option flags while in OnPageReset(). Pass flags to AddOption instead")
-		return 
-	endIf
-	Int index = a_option % 256
-	Int oldFlags = _optionFlagsBuf[index]
-	oldFlags %= 256
-	oldFlags += a_flags * 256
-	Int[] params = new Int[2]
-	params[0] = index
-	params[1] = a_flags
-	if ! McmRecorder_Player.IsPlayingRecording()
-		ui.InvokeIntA(self.JOURNAL_MENU, self.MENU_ROOT + ".setOptionFlags", params)
-	endIf
-	if !a_noUpdate && ! McmRecorder_Player.IsPlayingRecording()
-		ui.Invoke(self.JOURNAL_MENU, self.MENU_ROOT + ".invalidateOptionData")
-	endIf
-endFunction
-
-function SetPage(String a_page, Int a_index)
-	_currentPage = a_page
-	_currentPageNum = 1 + a_index
-	if ! McmRecorder_Player.IsPlayingRecording()
-		if a_page != ""
-			self.SetTitleText(a_page)
-		else
-			self.SetTitleText(ModName)
-		endIf
-	endIf
-	self.ClearOptionBuffers()
-	_state = self.STATE_RESET
-	self.OnPageReset(a_page)
-	_state = self.STATE_DEFAULT
-	self.WriteOptionBuffers()
-endFunction
-
-function SetInputOptionValue(Int a_option, String a_value, Bool a_noUpdate)
-
-	Int index = a_option % 256
-	Int type = _optionFlagsBuf[index] % 256
-	if type != self.OPTION_TYPE_INPUT
-		Int pageIdx = a_option / 256 - 1
-		if pageIdx != -1
-			self.Error("Option type mismatch. Expected input option, page \"" + Pages[pageIdx] + "\", index " + index as String)
-		else
-			self.Error("Option type mismatch. Expected input option, page \"\", index " + index as String)
-		endIf
-		return 
-	endIf
-	self.SetOptionStrValue(index, a_value, a_noUpdate)
-endFunction
-
-Int function AddHeaderOption(String a_text, Int a_flags)
-
-	return self.AddOption(self.OPTION_TYPE_HEADER, a_text, none, 0 as Float, a_flags)
-endFunction
-
-function OnGameReload()
-	if !_initialized
+; @implements SKI_QuestBase
+event OnGameReload()
+	if (!_initialized)
 		_initialized = true
-		_sliderParams = new Float[5]
-		_menuParams = new Int[2]
-		_colorParams = new Int[2]
-		self.OnConfigInit()
-		debug.Trace(self as String + " INITIALIZED", 0)
+
+		; Buffer alloc/free on config open/close
+		;_optionFlagsBuf	= new int[128]
+		;_textBuf		= new string[128]
+		;_strValueBuf	= new string[128]
+		;_numValueBuf	= new float[128]
+
+		; 0 startValue
+		; 1 defaultValue
+		; 2 minValue
+		; 3 maxValue
+		; 4 interval
+		_sliderParams	= new float[5]
+
+		; 0 startIndex
+		; 1 defaultIndex
+		_menuParams		= new int[2]
+
+		; 0 currentColor
+		; 1 defaultColor
+		_colorParams	= new int[2]
+
+		OnConfigInit()
+
+		Debug.Trace(self + " INITIALIZED")
 	endIf
-	self.RegisterForModEvent("SKICP_configManagerReady", "OnConfigManagerReady")
-	self.RegisterForModEvent("SKICP_configManagerReset", "OnConfigManagerReset")
-	self.CheckVersion()
-endFunction
 
-function OnSliderOpenST()
-{Called when a slider state option has been selected}
+	RegisterForModEvent("SKICP_configManagerReady", "OnConfigManagerReady")
+	RegisterForModEvent("SKICP_configManagerReset", "OnConfigManagerReset")
 
-	; Empty function
-endFunction
+	CheckVersion()
+endEvent
 
-function SetColorDialogStartColor(Int a_color)
 
-	if _state != self.STATE_COLOR
-		self.Error("Cannot set color dialog params while outside OnOptionColorOpen()")
-		return 
+; EVENTS ------------------------------------------------------------------------------------------
+
+; @interface
+event OnConfigInit()
+	{Called when this config menu is initialized}
+endEvent
+
+; @interface
+event OnConfigRegister()
+	{Called when this config menu registered at the control panel}
+endEvent
+
+; @interface
+event OnConfigOpen()
+	{Called when this config menu is opened}
+endEvent
+
+; @interface
+event OnConfigClose()
+	{Called when this config menu is closed}
+endEvent
+
+; @interface(SKI_QuestBase)
+event OnVersionUpdate(int a_version)
+	{Called when a version update of this script has been detected}
+endEvent
+
+; @interface
+event OnPageReset(string a_page)
+	{Called when a new page is selected, including the initial empty page}
+endEvent
+
+; @interface
+event OnOptionHighlight(int a_option)
+	{Called when highlighting an option}
+endEvent
+
+; @interface
+event OnOptionSelect(int a_option)
+	{Called when a non-interactive option has been selected}
+endEvent
+
+; @interface
+event OnOptionDefault(int a_option)
+	{Called when resetting an option to its default value}
+endEvent
+
+; @interface
+event OnOptionSliderOpen(int a_option)
+	{Called when a slider option has been selected}
+endEvent
+
+; @interface
+event OnOptionSliderAccept(int a_option, float a_value)
+	{Called when a new slider value has been accepted}
+endEvent
+
+; @interface
+event OnOptionMenuOpen(int a_option)
+	{Called when a menu option has been selected}
+endEvent
+
+; @interface
+event OnOptionMenuAccept(int a_option, int a_index)
+	{Called when a menu entry has been accepted}
+endEvent
+
+; @interface
+event OnOptionColorOpen(int a_option)
+	{Called when a color option has been selected}
+endEvent
+
+; @interface
+event OnOptionColorAccept(int a_option, int a_color)
+	{Called when a new color has been accepted}
+endEvent
+
+; @interface
+event OnOptionInputOpen(int a_option)
+	{Called when a text input option has been selected}
+endEvent
+
+; @interface
+event OnOptionInputAccept(int a_option, string a_input)
+	{Called when a new text input has been accepted}
+endEvent
+
+; @interface
+event OnOptionKeyMapChange(int a_option, int a_keyCode, string a_conflictControl, string a_conflictName)
+	{Called when a key has been remapped}
+endEvent
+
+; @interface
+event OnHighlightST()
+	{Called when highlighting a state option}
+endEvent
+
+; @interface
+event OnSelectST()
+	{Called when a non-interactive state option has been selected}
+endEvent
+
+; @interface
+event OnDefaultST()
+	{Called when resetting a state option to its default value}
+endEvent
+
+; @interface
+event OnSliderOpenST()
+	{Called when a slider state option has been selected}
+endEvent
+
+; @interface
+event OnSliderAcceptST(float a_value)
+	{Called when a new slider state value has been accepted}
+endEvent
+
+; @interface
+event OnMenuOpenST()
+	{Called when a menu state option has been selected}
+endEvent
+
+; @interface
+event OnMenuAcceptST(int a_index)
+	{Called when a menu entry has been accepted for this state option}
+endEvent
+
+; @interface
+event OnColorOpenST()
+	{Called when a color state option has been selected}
+endEvent
+
+; @interface
+event OnColorAcceptST(int a_color)
+	{Called when a new color has been accepted for this state option}
+endEvent
+
+; @interface
+event OnInputOpenST()
+	{Called when a text input state option has been selected}
+endEvent
+
+; @interface
+event OnInputAcceptST(string a_input)
+	{Called when a new text input has been accepted for this state option}
+endEvent
+
+; @interface
+event OnKeyMapChangeST(int a_keyCode, string a_conflictControl, string a_conflictName)
+	{Called when a key has been remapped for this state option}
+endEvent
+
+event OnConfigManagerReset(string a_eventName, string a_strArg, float a_numArg, Form a_sender)
+	_configManager = none
+endEvent
+
+event OnConfigManagerReady(string a_eventName, string a_strArg, float a_numArg, Form a_sender)
+	SKI_ConfigManager newManager = a_sender as SKI_ConfigManager
+	; Already registered?
+	if (_configManager == newManager || newManager == none)
+		return
 	endIf
-	_colorParams[0] = a_color
-endFunction
 
-String function GetCustomControl(Int a_keyCode)
-{Returns the name of a custom control mapped to given keyCode, or "" if the key is not in use by this config}
+	_configID = newManager.RegisterMod(self, ModName)
 
-	return ""
-endFunction
+	; Success
+	if (_configID >= 0)
+		_configManager = newManager
+		OnConfigRegister()
+		Debug.Trace(self + ": Registered " + ModName + " at MCM.")
+	endIf
+endEvent
 
-Int function GetVersion()
-{Returns version of this script}
+event OnMessageDialogClose(string a_eventName, string a_strArg, float a_numArg, Form a_sender)
+	_messageResult = a_numArg as bool
+	_waitForMessage = false
+endEvent
 
+
+; FUNCTIONS ---------------------------------------------------------------------------------------
+
+; @interface(SKI_QuestBase)
+int function GetVersion()
+	{Returns version of this script}
 	return 1
 endFunction
 
-function OnOptionSliderAccept(Int a_option, Float a_value)
-{Called when a new slider value has been accepted}
-
-	; Empty function
+; @interface
+string function GetCustomControl(int a_keyCode)
+	{Returns the name of a custom control mapped to given keyCode, or "" if the key is not in use by this config}
+	return ""
 endFunction
 
-Int function AddKeyMapOption(String a_text, Int a_keyCode, Int a_flags)
-
-	return self.AddOption(self.OPTION_TYPE_KEYMAP, a_text, none, a_keyCode as Float, a_flags)
-endFunction
-
-function OnInputOpenST()
-{Called when a text input state option has been selected}
-
-	; Empty function
-endFunction
-
-function SetColorValue(Int a_color)
-
-	String optionState = _stateOptionMap[_activeOption % 256]
-	if optionState != ""
-		String oldState = self.GetState()
-		self.GotoState(optionState)
-		self.OnColorAcceptST(a_color)
-		self.GotoState(oldState)
-		McmRecorder_Recorder.RecordAction(self, ModName, PageNameOrDefault, "color", _activeOption, stateName = optionState, recordOptionType = true, fltValue = a_color, recordFloatValue = true)
-	else
-		self.OnOptionColorAccept(_activeOption, a_color)
-		McmRecorder_Recorder.RecordAction(self, ModName, PageNameOrDefault, "color", _activeOption, recordOptionType = true, fltValue = a_color, recordFloatValue = true)
-	endIf
-	_activeOption = -1
-endFunction
-
-function SetMenuDialogStartIndex(Int a_value)
-
-	if _state != self.STATE_MENU
-		self.Error("Cannot set menu dialog params while outside OnOptionMenuOpen()")
-		return 
-	endIf
-	_menuParams[0] = a_value
-endFunction
-
+; @interface
 function ForcePageReset()
-{Forces a full reset of the current page}
-
+	{Forces a full reset of the current page}
 	if McmRecorder_Player.IsPlayingRecording()
 		CloseConfig()
 		OpenConfig()
 		Debug.Trace("[McmRecorder] ForcePageReset() for page " + CurrentPage)
 		SetPage(CurrentPage, Pages.Find(CurrentPage))
 	else
-		ui.Invoke(self.JOURNAL_MENU, self.MENU_ROOT + ".forcePageReset")
+		UI.Invoke(JOURNAL_MENU, MENU_ROOT + ".forcePageReset")
+	endif
+endFunction
+
+; @interface
+function SetTitleText(string a_text)
+	if ! McmRecorder_Player.IsPlayingRecording()
+		UI.InvokeString(JOURNAL_MENU, MENU_ROOT + ".setTitleText", a_text)
 	endIf
 endFunction
 
-function HighlightOption(Int a_index)
+; @interface
+function SetInfoText(string a_text)
+	_infoText = a_text
+endFunction
 
-	_infoText = ""
-	if a_index != -1
-		String optionState = _stateOptionMap[a_index]
-		if optionState != ""
-			String oldState = self.GetState()
-			self.GotoState(optionState)
-			self.OnHighlightST()
-			self.GotoState(oldState)
+; @interface
+function SetCursorPosition(int a_position)
+	if (a_position < 128)
+		_cursorPosition = a_position
+	endIf
+endFunction
+
+; @interface
+function SetCursorFillMode(int a_fillMode)
+	if (a_fillMode == LEFT_TO_RIGHT || a_fillMode == TOP_TO_BOTTOM)
+		_cursorFillMode = a_fillMode
+	endIf
+endFunction
+
+; @interface
+int function AddEmptyOption()
+	return AddOption(OPTION_TYPE_EMPTY, none, none, 0, 0)
+endFunction
+
+; @interface
+int function AddHeaderOption(string a_text, int a_flags = 0)
+	return AddOption(OPTION_TYPE_HEADER, a_text, none, 0, a_flags)
+endFunction
+
+; @interface
+int function AddTextOption(string a_text, string a_value, int a_flags = 0)
+	return AddOption(OPTION_TYPE_TEXT, a_text, a_value, 0, a_flags)
+endFunction
+
+; @interface
+int function AddToggleOption(string a_text, bool a_checked, int a_flags = 0)
+	return AddOption(OPTION_TYPE_TOGGLE, a_text, none, a_checked as int, a_flags)
+endFunction
+
+; @interface
+int function AddSliderOption(string a_text, float a_value, string a_formatString = "{0}", int a_flags = 0)
+	return AddOption(OPTION_TYPE_SLIDER, a_text, a_formatString, a_value, a_flags)
+endFunction
+
+; @interface
+int function AddMenuOption(string a_text, string a_value, int a_flags = 0)
+	return AddOption(OPTION_TYPE_MENU, a_text, a_value, 0, a_flags)
+endFunction
+
+; @interface
+int function AddColorOption(string a_text, int a_color, int a_flags = 0)
+	return AddOption(OPTION_TYPE_COLOR, a_text, none, a_color, a_flags)
+endFunction
+
+; @interface
+int function AddKeyMapOption(string a_text, int a_keyCode, int a_flags = 0)
+	return AddOption(OPTION_TYPE_KEYMAP, a_text, none, a_keyCode, a_flags)
+endFunction
+
+; @interface
+int function AddInputOption(string a_text, string a_value, int a_flags = 0)
+	return AddOption(OPTION_TYPE_INPUT, a_text, a_value, 0, a_flags)
+endFunction
+
+; @interface
+function AddTextOptionST(string a_stateName, string a_text, string a_value, int a_flags = 0)
+	AddOptionST(a_stateName, OPTION_TYPE_TEXT, a_text, a_value, 0, a_flags)
+endFunction
+
+; @interface
+function AddToggleOptionST(string a_stateName, string a_text, bool a_checked, int a_flags = 0)
+	AddOptionST(a_stateName, OPTION_TYPE_TOGGLE, a_text, none, a_checked as int, a_flags)
+endFunction
+
+; @interface
+function AddSliderOptionST(string a_stateName, string a_text, float a_value, string a_formatString = "{0}", int a_flags = 0)
+	AddOptionST(a_stateName, OPTION_TYPE_SLIDER, a_text, a_formatString, a_value, a_flags)
+endFunction
+
+; @interface
+function AddMenuOptionST(string a_stateName, string a_text, string a_value, int a_flags = 0)
+	AddOptionST(a_stateName, OPTION_TYPE_MENU, a_text, a_value, 0, a_flags)
+endFunction
+
+; @interface
+function AddColorOptionST(string a_stateName, string a_text, int a_color, int a_flags = 0)
+	AddOptionST(a_stateName, OPTION_TYPE_COLOR, a_text, none, a_color, a_flags)
+endFunction
+
+; @interface
+function AddKeyMapOptionST(string a_stateName, string a_text, int a_keyCode, int a_flags = 0)
+	AddOptionST(a_stateName, OPTION_TYPE_KEYMAP, a_text, none, a_keyCode, a_flags)
+endFunction
+
+; @interface
+function AddInputOptionST(string a_stateName, string a_text, string a_value, int a_flags = 0)
+	AddOptionST(a_stateName, OPTION_TYPE_INPUT, a_text, a_value, 0, a_flags)
+endFunction
+
+; @interface
+function LoadCustomContent(string a_source, float a_x = 0.0, float a_y = 0.0)
+	float[] params = new float[2]
+	params[0] = a_x
+	params[1] = a_y
+	if ! McmRecorder_Player.IsPlayingRecording()
+		UI.InvokeFloatA(JOURNAL_MENU, MENU_ROOT + ".setCustomContentParams", params)
+		UI.InvokeString(JOURNAL_MENU, MENU_ROOT + ".loadCustomContent", a_source)
+	endIf
+endFunction
+
+; @interface
+function UnloadCustomContent()
+	if ! McmRecorder_Player.IsPlayingRecording()
+		UI.Invoke(JOURNAL_MENU, MENU_ROOT + ".unloadCustomContent")
+	endif
+endFunction
+
+; @interface
+function SetOptionFlags(int a_option, int a_flags, bool a_noUpdate = false)
+	if (_state == STATE_RESET)
+		Error("Cannot set option flags while in OnPageReset(). Pass flags to AddOption instead")
+		return
+	endIf
+
+	int index = a_option % 0x100
+
+	; Update flags buffer
+	int oldFlags = _optionFlagsBuf[index] as int
+	oldFlags %= 0x100			; Clear upper bytes, keep type
+	oldFlags += a_flags * 0x100	; Set new flags
+
+	; Update display
+	int[] params = new int[2]
+	params[0] = index
+	params[1] = a_flags
+	if ! McmRecorder_Player.IsPlayingRecording()
+		UI.InvokeIntA(JOURNAL_MENU, MENU_ROOT + ".setOptionFlags", params)
+	endif
+
+	if (!a_noUpdate) && ! McmRecorder_Player.IsPlayingRecording()
+		UI.Invoke(JOURNAL_MENU, MENU_ROOT + ".invalidateOptionData")
+	endIf
+endFunction
+
+; @interface
+function SetTextOptionValue(int a_option, string a_value, bool a_noUpdate = false)
+	int index = a_option % 0x100
+	int type = _optionFlagsBuf[index] % 0x100
+
+	if (type != OPTION_TYPE_TEXT)
+		int pageIdx = ((a_option / 0x100) as int) - 1
+		if (pageIdx != -1)
+			Error("Option type mismatch. Expected text option, page \"" + Pages[pageIdx] + "\", index " + index)
 		else
-			Int option = a_index + _currentPageNum * 256
-			self.OnOptionHighlight(option)
+			Error("Option type mismatch. Expected text option, page \"\", index " + index)
 		endIf
+		return
 	endIf
-	if ! McmRecorder_Player.IsPlayingRecording()
-		ui.InvokeString(self.JOURNAL_MENU, self.MENU_ROOT + ".setInfoText", _infoText)
-	endIf
+
+	SetOptionStrValue(index, a_value, a_noUpdate)
 endFunction
 
-function SetOptionStrValue(Int a_index, String a_strValue, Bool a_noUpdate)
+; @interface
+function SetToggleOptionValue(int a_option, bool a_checked, bool a_noUpdate = false)
+	int index = a_option % 0x100
+	int type = _optionFlagsBuf[index] % 0x100
 
-	if _state == self.STATE_RESET
-		self.Error("Cannot modify option data while in OnPageReset()")
-		return 
+	if (type != OPTION_TYPE_TOGGLE)
+		int pageIdx = ((a_option / 0x100) as int) - 1
+		if (pageIdx != -1)
+			Error("Option type mismatch. Expected toggle option, page \"" + Pages[pageIdx] + "\", index " + index)
+		else
+			Error("Option type mismatch. Expected toggle option, page \"\", index " + index)
+		endIf
+		return
 	endIf
-	String menu = self.JOURNAL_MENU
-	String root = self.MENU_ROOT
-	if ! McmRecorder_Player.IsPlayingRecording()
-		ui.SetInt(menu, root + ".optionCursorIndex", a_index)
-		ui.SetString(menu, root + ".optionCursor.strValue", a_strValue)
-	endIf
-	if !a_noUpdate && !McmRecorder_Player.IsPlayingRecording()
-		ui.Invoke(menu, root + ".invalidateOptionData")
-	endIf
+
+	SetOptionNumValue(index, a_checked as int, a_noUpdate)
 endFunction
 
-Int function GetStateOptionIndex(String a_stateName)
+; @interface
+function SetSliderOptionValue(int a_option, float a_value, string a_formatString = "{0}", bool a_noUpdate = false)
+	int index = a_option % 0x100
+	int type = _optionFlagsBuf[index] % 0x100
 
-	if a_stateName == ""
-		a_stateName = self.GetState()
+	if (type != OPTION_TYPE_SLIDER)
+		int pageIdx = ((a_option / 0x100) as int) - 1
+		if (pageIdx != -1)
+			Error("Option type mismatch. Expected slider option, page \"" + Pages[pageIdx] + "\", index " + index)
+		else
+			Error("Option type mismatch. Expected slider option, page \"\", index " + index)
+		endIf
+		return
 	endIf
-	if a_stateName == ""
-		return -1
-	endIf
-	return _stateOptionMap.find(a_stateName, 0)
+
+	SetOptionValues(index, a_formatString, a_value, a_noUpdate)
 endFunction
 
-function SetSliderDialogDefaultValue(Float a_value)
+; @interface
+function SetMenuOptionValue(int a_option, string a_value, bool a_noUpdate = false)
+	int index = a_option % 0x100
+	int type = _optionFlagsBuf[index] % 0x100
 
-	if _state != self.STATE_SLIDER
-		self.Error("Cannot set slider dialog params while outside OnOptionSliderOpen()")
-		return 
+	if (type != OPTION_TYPE_MENU)
+		int pageIdx = ((a_option / 0x100) as int) - 1
+		if (pageIdx != -1)
+			Error("Option type mismatch. Expected menu option, page \"" + Pages[pageIdx] + "\", index " + index)
+		else
+			Error("Option type mismatch. Expected menu option, page \"\", index " + index)
+		endIf
+		return
 	endIf
+
+	SetOptionStrValue(index, a_value, a_noUpdate)
+endFunction
+
+; @interface
+function SetColorOptionValue(int a_option, int a_color, bool a_noUpdate = false)
+	int index = a_option % 0x100
+	int type = _optionFlagsBuf[index] % 0x100
+
+	if (type != OPTION_TYPE_COLOR)
+		int pageIdx = ((a_option / 0x100) as int) - 1
+		if (pageIdx != -1)
+			Error("Option type mismatch. Expected color option, page \"" + Pages[pageIdx] + "\", index " + index)
+		else
+			Error("Option type mismatch. Expected color option, page \"\", index " + index)
+		endIf
+		return
+	endIf
+
+	SetOptionNumValue(index, a_color, a_noUpdate)
+endFunction
+
+; @interface
+function SetKeyMapOptionValue(int a_option, int a_keyCode, bool a_noUpdate = false)
+	int index = a_option % 0x100
+	int type = _optionFlagsBuf[index] % 0x100
+
+	if (type != OPTION_TYPE_KEYMAP)
+		int pageIdx = ((a_option / 0x100) as int) - 1
+		if (pageIdx != -1)
+			Error("Option type mismatch. Expected keymap option, page \"" + Pages[pageIdx] + "\", index " + index)
+		else
+			Error("Option type mismatch. Expected keymap option, page \"\", index " + index)
+		endIf
+		return
+	endIf
+
+	SetOptionNumValue(index, a_keyCode, a_noUpdate)
+endFunction
+
+; @interface
+function SetInputOptionValue(int a_option, string a_value, bool a_noUpdate = false)
+	int index = a_option % 0x100
+	int type = _optionFlagsBuf[index] % 0x100
+
+	if (type != OPTION_TYPE_INPUT)
+		int pageIdx = ((a_option / 0x100) as int) - 1
+		if (pageIdx != -1)
+			Error("Option type mismatch. Expected input option, page \"" + Pages[pageIdx] + "\", index " + index)
+		else
+			Error("Option type mismatch. Expected input option, page \"\", index " + index)
+		endIf
+		return
+	endIf
+
+	SetOptionStrValue(index, a_value, a_noUpdate)
+endFunction
+
+; @interface
+function SetOptionFlagsST(int a_flags, bool a_noUpdate = false, string a_stateName = "")
+	if (_state == STATE_RESET)
+		Error("Cannot set option flags while in OnPageReset(). Pass flags to AddOption instead")
+		return
+	endIf
+
+	int index = GetStateOptionIndex(a_stateName)
+	if (index < 0)
+		Error("Cannot use SetOptionFlagsST outside a valid option state")
+		return
+	endIf
+
+	SetOptionFlags(index, a_flags, a_noUpdate)
+endFunction
+
+; @interface
+function SetTextOptionValueST(string a_value, bool a_noUpdate = false, string a_stateName = "")
+	int index = GetStateOptionIndex(a_stateName)
+	if (index < 0)
+		Error("Cannot use SetTextOptionValueST outside a valid option state")
+		return
+	endIf
+
+	SetTextOptionValue(index, a_value, a_noUpdate)
+endFunction
+
+; @interface
+function SetToggleOptionValueST(bool a_checked, bool a_noUpdate = false, string a_stateName = "")
+	int index = GetStateOptionIndex(a_stateName)
+	if (index < 0)
+		Error("Cannot use SetToggleOptionValueST outside a valid option state")
+		return
+	endIf
+
+	SetToggleOptionValue(index, a_checked, a_noUpdate)
+endFunction
+
+; @interface
+function SetSliderOptionValueST(float a_value, string a_formatString = "{0}", bool a_noUpdate = false, string a_stateName = "")
+	int index = GetStateOptionIndex(a_stateName)
+	if (index < 0)
+		Error("Cannot use SetSliderOptionValueST outside a valid option state")
+		return
+	endIf
+
+	SetSliderOptionValue(index, a_value, a_formatString, a_noUpdate)
+endFunction
+
+; @interface
+function SetMenuOptionValueST(string a_value, bool a_noUpdate = false, string a_stateName = "")
+	int index = GetStateOptionIndex(a_stateName)
+	if (index < 0)
+		Error("Cannot use SetMenuOptionValueST outside a valid option state")
+		return
+	endIf
+
+	SetMenuOptionValue(index, a_value, a_noUpdate)
+endFunction
+
+; @interface
+function SetColorOptionValueST(int a_color, bool a_noUpdate = false, string a_stateName = "")
+	int index = GetStateOptionIndex(a_stateName)
+	if (index < 0)
+		Error("Cannot use SetColorOptionValueST outside a valid option state")
+		return
+	endIf
+
+	SetColorOptionValue(index, a_color, a_noUpdate)
+endFunction
+
+; @interface
+function SetKeyMapOptionValueST(int a_keyCode, bool a_noUpdate = false, string a_stateName = "")
+	int index = GetStateOptionIndex(a_stateName)
+	if (index < 0)
+		Error("Cannot use SetKeyMapOptionValueST outside a valid option state")
+		return
+	endIf
+
+	SetKeyMapOptionValue(index, a_keyCode, a_noUpdate)
+endFunction
+
+; @interface
+function SetInputOptionValueST(string a_value, bool a_noUpdate = false, string a_stateName = "")
+	int index = GetStateOptionIndex(a_stateName)
+	if (index < 0)
+		Error("Cannot use SetInputOptionValueST outside a valid option state")
+		return
+	endIf
+
+	SetInputOptionValue(index, a_value, a_noUpdate)
+endFunction
+
+; @interface
+function SetSliderDialogStartValue(float a_value)
+	if (_state != STATE_SLIDER)
+		Error("Cannot set slider dialog params while outside OnOptionSliderOpen()")
+		return
+	endIf
+
+	_sliderParams[0] = a_value
+endFunction
+
+; @interface
+function SetSliderDialogDefaultValue(float a_value)
+	if (_state != STATE_SLIDER)
+		Error("Cannot set slider dialog params while outside OnOptionSliderOpen()")
+		return
+	endIf
+
 	_sliderParams[1] = a_value
 endFunction
 
-function ResetOption(Int a_index)
-
-	String optionState = _stateOptionMap[a_index]
-	if optionState != ""
-		String oldState = self.GetState()
-		self.GotoState(optionState)
-		self.OnDefaultST()
-		self.GotoState(oldState)
-	else
-		Int option = a_index + _currentPageNum * 256
-		self.OnOptionDefault(option)
+; @interface
+function SetSliderDialogRange(float a_minValue, float a_maxValue)
+	if (_state != STATE_SLIDER)
+		Error("Cannot set slider dialog params while outside OnOptionSliderOpen()")
+		return
 	endIf
+
+	_sliderParams[2] = a_minValue
+	_sliderParams[3] = a_maxValue
 endFunction
 
-function OnColorOpenST()
-{Called when a color state option has been selected}
+; @interface
+function SetSliderDialogInterval(float a_value)
+	if (_state != STATE_SLIDER)
+		Error("Cannot set slider dialog params while outside OnOptionSliderOpen()")
+		return
+	endIf
 
-	; Empty function
+	_sliderParams[4] = a_value
 endFunction
 
-function RequestInputDialogData(Int a_index)
-
-	_activeOption = a_index + _currentPageNum * 256
-	_inputStartText = ""
-	_state = self.STATE_INPUT
-	String optionState = _stateOptionMap[a_index]
-	if optionState != ""
-		String oldState = self.GetState()
-		self.GotoState(optionState)
-		self.OnInputOpenST()
-		self.GotoState(oldState)
-	else
-		self.OnOptionInputOpen(_activeOption)
+; @interface
+function SetMenuDialogStartIndex(int a_value)
+	if (_state != STATE_MENU)
+		Error("Cannot set menu dialog params while outside OnOptionMenuOpen()")
+		return
 	endIf
-	_state = self.STATE_DEFAULT
+
+	_menuParams[0] = a_value
+endFunction
+
+; @interface
+function SetMenuDialogDefaultIndex(int a_value)
+	if (_state != STATE_MENU)
+		Error("Cannot set menu dialog params while outside OnOptionMenuOpen()")
+		return
+	endIf
+
+	_menuParams[1] = a_value
+endFunction
+
+; @interface
+function SetMenuDialogOptions(string[] a_options)
+	MostRecentlyConfiguredMenuDialogOptions = a_options
+
+	if (_state != STATE_MENU)
+		Error("Cannot set menu dialog params while outside OnOptionMenuOpen()")
+		return
+	endIf
+
 	if ! McmRecorder_Player.IsPlayingRecording()
-		ui.InvokeString(self.JOURNAL_MENU, self.MENU_ROOT + ".setInputDialogParams", _inputStartText)
+		UI.InvokeStringA(JOURNAL_MENU, MENU_ROOT + ".setMenuDialogOptions", a_options)
+	endif
+endFunction
+
+; @interface
+function SetColorDialogStartColor(int a_color)
+	if (_state != STATE_COLOR)
+		Error("Cannot set color dialog params while outside OnOptionColorOpen()")
+		return
 	endIf
+
+	_colorParams[0] = a_color
 endFunction
 
-function OnOptionInputOpen(Int a_option)
-{Called when a text input option has been selected}
+; @interface
+function SetColorDialogDefaultColor(int a_color)
+	if (_state != STATE_COLOR)
+		Error("Cannot set color dialog params while outside OnOptionColorOpen()")
+		return
+	endIf
 
-	; Empty function
+	_colorParams[1] = a_color
 endFunction
 
-function SetMenuIndex(Int a_index)
+; @interface
+function SetInputDialogStartText(string a_text)
+	if (_state != STATE_INPUT)
+		Error("Cannot set input dialog params while outside OnOptionInputOpen()")
+		return
+	endIf
 
-	String optionState = _stateOptionMap[_activeOption % 256]
-	if optionState != ""
-		String oldState = self.GetState()
-		self.GotoState(optionState)
-		self.OnMenuAcceptST(a_index)
-		self.GotoState(oldState)
-		McmRecorder_Recorder.RecordAction(self, ModName, PageNameOrDefault, "menu", _activeOption, stateName = optionState, fltValue = a_index, recordFloatValue = true, recordOptionType = true, menuOptions = MostRecentlyConfiguredMenuDialogOptions)
+	_inputStartText = a_text
+endFunction
+
+; @interface
+bool function ShowMessage(string a_message, bool a_withCancel = true, string a_acceptLabel = "$Accept", string a_cancelLabel = "$Cancel")
+	if McmRecorder_Player.IsPlayingRecording()
+		return true ; Automatically accept every dialog without actually showing it :)
+	endIf
+
+	if (_waitForMessage)
+		Error("Called ShowMessage() while another message was already open")
+		return false
+	endIf
+
+	_waitForMessage = true
+	_messageResult = false
+
+	string[] params = new string[3]
+	params[0] = a_message
+	params[1] = a_acceptLabel
+	if (a_withCancel)
+		params[2] = a_cancelLabel
 	else
-		self.OnOptionMenuAccept(_activeOption, a_index)
-		McmRecorder_Recorder.RecordAction(self, ModName, PageNameOrDefault, "menu", _activeOption, fltValue = a_index, recordFloatValue = true, recordOptionType = true, menuOptions = MostRecentlyConfiguredMenuDialogOptions)
+		params[2] = ""
 	endIf
-	_activeOption = -1
-endFunction
 
-function OnOptionColorOpen(Int a_option)
-{Called when a color option has been selected}
-
-	; Empty function
-endFunction
-
-function SetSliderValue(Float a_value)
-
-	String optionState = _stateOptionMap[_activeOption % 256]
-	if optionState != ""
-		String oldState = self.GetState()
-		self.GotoState(optionState)
-		self.OnSliderAcceptST(a_value)
-		self.GotoState(oldState)
-		McmRecorder_Recorder.RecordAction(self, ModName, PageNameOrDefault, "slider", _activeOption, stateName = optionState, fltValue = a_value, recordFloatValue = true, recordOptionType = true)
-	else
-		self.OnOptionSliderAccept(_activeOption, a_value)
-		McmRecorder_Recorder.RecordAction(self, ModName, PageNameOrDefault, "slider", _activeOption, fltValue = a_value, recordFloatValue = true, recordOptionType = true)
-	endIf
-	_activeOption = -1
-endFunction
-
-function OnConfigRegister()
-{Called when this config menu registered at the control panel}
-
-	; Empty function
-endFunction
-
-function SetSliderOptionValueST(Float a_value, String a_formatString, Bool a_noUpdate, String a_stateName)
-
-	Int index = self.GetStateOptionIndex(a_stateName)
-	if index < 0
-		self.Error("Cannot use SetSliderOptionValueST outside a valid option state")
-		return 
-	endIf
-	self.SetSliderOptionValue(index, a_value, a_formatString, a_noUpdate)
-endFunction
-
-function RequestMenuDialogData(Int a_index)
-
-	_activeOption = a_index + _currentPageNum * 256
-	_menuParams[0] = -1
-	_menuParams[1] = -1
-	_state = self.STATE_MENU
-	String optionState = _stateOptionMap[a_index]
-	if optionState != ""
-		String oldState = self.GetState()
-		self.GotoState(optionState)
-		self.OnMenuOpenST()
-		self.GotoState(oldState)
-	else
-		self.OnOptionMenuOpen(_activeOption)
-	endIf
-	_state = self.STATE_DEFAULT
+	RegisterForModEvent("SKICP_messageDialogClosed", "OnMessageDialogClose")
 	if ! McmRecorder_Player.IsPlayingRecording()
-		ui.InvokeIntA(self.JOURNAL_MENU, self.MENU_ROOT + ".setMenuDialogParams", _menuParams)
-	endIf
-endFunction
+		UI.InvokeStringA(JOURNAL_MENU, MENU_ROOT + ".showMessageDialog", params)
+	endif
 
-function OnOptionSelect(Int a_option)
-{Called when a non-interactive option has been selected}
-
-	; Empty function
-endFunction
-
-function RequestSliderDialogData(Int a_index)
-
-	_activeOption = a_index + _currentPageNum * 256
-	_sliderParams[0] = 0 as Float
-	_sliderParams[1] = 0 as Float
-	_sliderParams[2] = 0 as Float
-	_sliderParams[3] = 1 as Float
-	_sliderParams[4] = 1 as Float
-	_state = self.STATE_SLIDER
-	String optionState = _stateOptionMap[a_index]
-	if optionState != ""
-		String oldState = self.GetState()
-		self.GotoState(optionState)
-		self.OnSliderOpenST()
-		self.GotoState(oldState)
-	else
-		self.OnOptionSliderOpen(_activeOption)
-	endIf
-	_state = self.STATE_DEFAULT
-	if ! McmRecorder_Player.IsPlayingRecording()
-		ui.InvokeFloatA(self.JOURNAL_MENU, self.MENU_ROOT + ".setSliderDialogParams", _sliderParams)
-	endIf
-endFunction
-
-function OnMessageDialogClose(String a_eventName, String a_strArg, Float a_numArg, Form a_sender)
-
-	_messageResult = a_numArg as Bool
-	_waitForMessage = false
-endFunction
-
-function SetOptionValues(Int a_index, String a_strValue, Float a_numValue, Bool a_noUpdate)
-
-	if _state == self.STATE_RESET
-		self.Error("Cannot modify option data while in OnPageReset()")
-		return 
-	endIf
-	String menu = self.JOURNAL_MENU
-	String root = self.MENU_ROOT
-	if ! McmRecorder_Player.IsPlayingRecording()
-		ui.SetInt(menu, root + ".optionCursorIndex", a_index)
-		ui.SetString(menu, root + ".optionCursor.strValue", a_strValue)
-		ui.SetFloat(menu, root + ".optionCursor.numValue", a_numValue)
-	endIf
-	if !a_noUpdate && !McmRecorder_Player.IsPlayingRecording()
-		ui.Invoke(menu, root + ".invalidateOptionData")
-	endIf
-endFunction
-
-function SetOptionNumValue(Int a_index, Float a_numValue, Bool a_noUpdate)
-
-	if _state == self.STATE_RESET
-		self.Error("Cannot modify option data while in OnPageReset()")
-		return 
-	endIf
-	String menu = self.JOURNAL_MENU
-	String root = self.MENU_ROOT
-	if ! McmRecorder_Player.IsPlayingRecording()
-		ui.SetInt(menu, root + ".optionCursorIndex", a_index)
-		ui.SetFloat(menu, root + ".optionCursor.numValue", a_numValue)
-	endIf
-	if !a_noUpdate && !McmRecorder_Player.IsPlayingRecording()
-		ui.Invoke(menu, root + ".invalidateOptionData")
-	endIf
-endFunction
-
-function ClearOptionBuffers()
-	if McmRecorder_Player.IsPlayingRecording() || McmRecorder_Recorder.IsRecording()
-		McmRecorder_McmFields.MarkMcmOptionsForReset()
-	endIf
-
-	Int t = self.OPTION_TYPE_EMPTY
-	Int i = 0
-	while i < 128
-		_optionFlagsBuf[i] = t
-		_textBuf[i] = ""
-		_strValueBuf[i] = ""
-		_numValueBuf[i] = 0 as Float
-		_stateOptionMap[i] = ""
-		i += 1
+	; Wait for result
+	while (_waitForMessage)
+		Utility.WaitMenuMode(0.1)
 	endWhile
-	_cursorPosition = 0
-	_cursorFillMode = self.LEFT_TO_RIGHT
+
+	UnregisterForModEvent("SKICP_messageDialogClosed")
+
+	return _messageResult
+endFunction
+
+function Error(string a_msg)
+	Debug.Trace(self + " ERROR: " + a_msg)
+endFunction
+
+function OpenConfig()
+	; Alloc
+	_optionFlagsBuf	= new int[128]
+	_textBuf		= new string[128]
+	_strValueBuf	= new string[128]
+	_numValueBuf	= new float[128]
+	_stateOptionMap	= new string[128]
+
+	SetPage("", -1)
+
+	OnConfigOpen()
+
+	if ! McmRecorder_Player.IsPlayingRecording()
+		UI.InvokeStringA(JOURNAL_MENU, MENU_ROOT + ".setPageNames", Pages)
+	endif
+endFunction
+
+function CloseConfig()
+	OnConfigClose()
+	ClearOptionBuffers()
+	_waitForMessage = false
+
+	; Free
+	_optionFlagsBuf	= new int[1]
+	_textBuf		= new string[1]
+	_strValueBuf	= new string[1]
+	_numValueBuf	= new float[1]
+	_stateOptionMap	= new string[1]
+endFunction
+
+function SetPage(string a_page, int a_index)
+	_currentPage = a_page
+	_currentPageNum = 1 + a_index
+	if ! McmRecorder_Player.IsPlayingRecording()
+		; Set default title, can be overridden in OnPageReset
+		if (a_page != "")
+			SetTitleText(a_page)
+		else
+			SetTitleText(ModName)
+		endIf
+	endif
+	ClearOptionBuffers()
+	_state = STATE_RESET
+	OnPageReset(a_page)
+	_state = STATE_DEFAULT
+	WriteOptionBuffers()
+endFunction
+
+int function AddOption(int a_optionType, string a_text, string a_strValue, float a_numValue, int a_flags)
+	if (_state != STATE_RESET)
+		Error("Cannot add option " + a_text + " outside of OnPageReset()")
+		return -1
+	endIf
+
+	int pos = _cursorPosition
+	if (pos == -1)
+		return -1
+	endIf
+
+	_optionFlagsBuf[pos] = a_optionType + a_flags * 0x100
+	_textBuf[pos] = a_text
+	_strValueBuf[pos] = a_strValue
+	_numValueBuf[pos] = a_numValue
+
+	; Just use numerical value of fill mode
+	_cursorPosition += _cursorFillMode
+	if (_cursorPosition >= 128)
+		_cursorPosition = -1
+	endIf
+
+	; byte 1 - position
+	; byte 2 - page
+	return pos + _currentPageNum * 0x100
+endFunction
+
+function AddOptionST(string a_stateName, int a_optionType, string a_text, string a_strValue, float a_numValue, int a_flags)
+	if (_stateOptionMap.find(a_stateName) != -1)
+		Error("State option name " + a_stateName + " is already in use")
+		return
+	endIf
+
+	int index = AddOption(a_optionType, a_text, a_strValue, a_numValue, a_flags) % 0x100
+	if (index < 0)
+		return
+	endIf
+
+	if (_stateOptionMap[index] != "")
+		Error("State option index " + index + " already in use")
+		return
+	endIf
+
+	_stateOptionMap[index] = a_stateName
+endFunction
+
+int function GetStateOptionIndex(string a_stateName)
+	if (a_stateName == "")
+		a_stateName = GetState()
+	endIf
+
+	if (a_stateName == "")
+		return -1
+	endIf
+
+	return _stateOptionMap.find(a_stateName)
 endFunction
 
 function WriteOptionBuffers()
 	if McmRecorder_Player.IsPlayingRecording()
 		return
 	endIf
+	string menu = JOURNAL_MENU
+	string root = MENU_ROOT
+	int t = OPTION_TYPE_EMPTY
+	int i = 0
+	int optionCount = 0
 
-	String menu = self.JOURNAL_MENU
-	String root = self.MENU_ROOT
-	Int t = self.OPTION_TYPE_EMPTY
-	Int i = 0
-	Int optionCount = 0
+	; Tell UI where to cut off the buffer
 	i = 0
-	while i < 128
-		if _optionFlagsBuf[i] != t
+	while (i < 128)
+		if (_optionFlagsBuf[i] != t)
 			optionCount = i + 1
 		endIf
 		i += 1
 	endWhile
 	if ! McmRecorder_Player.IsPlayingRecording()
-		ui.InvokeIntA(menu, root + ".setOptionFlagsBuffer", _optionFlagsBuf)
-		ui.InvokeStringA(menu, root + ".setOptionTextBuffer", _textBuf)
-		ui.InvokeStringA(menu, root + ".setOptionStrValueBuffer", _strValueBuf)
-		ui.InvokeFloatA(menu, root + ".setOptionNumValueBuffer", _numValueBuf)
-		ui.InvokeInt(menu, root + ".flushOptionBuffers", optionCount)
-	endIf
+		UI.InvokeIntA(menu, root + ".setOptionFlagsBuffer", _optionFlagsBuf)
+		UI.InvokeStringA(menu, root + ".setOptionTextBuffer", _textBuf)
+		UI.InvokeStringA(menu, root + ".setOptionStrValueBuffer", _strValueBuf)
+		UI.InvokeFloatA(menu, root + ".setOptionNumValueBuffer", _numValueBuf)
+		UI.InvokeInt(menu, root + ".flushOptionBuffers", optionCount)
+	endif
 endFunction
 
-function SetSliderOptionValue(Int a_option, Float a_value, String a_formatString, Bool a_noUpdate)
-
-	Int index = a_option % 256
-	Int type = _optionFlagsBuf[index] % 256
-	if type != self.OPTION_TYPE_SLIDER
-		Int pageIdx = a_option / 256 - 1
-		if pageIdx != -1
-			self.Error("Option type mismatch. Expected slider option, page \"" + Pages[pageIdx] + "\", index " + index as String)
-		else
-			self.Error("Option type mismatch. Expected slider option, page \"\", index " + index as String)
-		endIf
-		return 
+function ClearOptionBuffers()
+	if McmRecorder_Player.IsPlayingRecording() || McmRecorder_Recorder.IsRecording()
+		McmRecorder_McmFields.MarkMcmOptionsForReset()
 	endIf
-	self.SetOptionValues(index, a_formatString, a_value, a_noUpdate)
-endFunction
+	int t = OPTION_TYPE_EMPTY
+	int i = 0
+	while (i < 128)
+		_optionFlagsBuf[i] = t
+		_textBuf[i] = ""
+		_strValueBuf[i] = ""
+		_numValueBuf[i] = 0
 
-function AddOptionST(String a_stateName, Int a_optionType, String a_text, String a_strValue, Float a_numValue, Int a_flags)
-	if _stateOptionMap.find(a_stateName, 0) != -1
-		self.Error("State option name " + a_stateName + " is already in use")
-		return 
-	endIf
-	Int index = self.AddOption(a_optionType, a_text, a_strValue, a_numValue, a_flags, a_stateName) % 256
-	if index < 0
-		return 
-	endIf
-	if _stateOptionMap[index] != ""
-		self.Error("State option index " + index as String + " already in use")
-		return 
-	endIf
-	_stateOptionMap[index] = a_stateName
-endFunction
-
-function AddToggleOptionST(String a_stateName, String a_text, Bool a_checked, Int a_flags)
-
-	self.AddOptionST(a_stateName, self.OPTION_TYPE_TOGGLE, a_text, none, (a_checked as Int) as Float, a_flags)
-endFunction
-
-function UnloadCustomContent()
-
-	if ! McmRecorder_Player.IsPlayingRecording()
-		ui.Invoke(self.JOURNAL_MENU, self.MENU_ROOT + ".unloadCustomContent")
-	endIf
-endFunction
-
-function OpenConfig()
-
-	_optionFlagsBuf = new Int[128]
-	_textBuf = new String[128]
-	_strValueBuf = new String[128]
-	_numValueBuf = new Float[128]
-	_stateOptionMap = new String[128]
-	self.SetPage("", -1)
-	self.OnConfigOpen()
-	if ! McmRecorder_Player.IsPlayingRecording()
-		ui.InvokeStringA(self.JOURNAL_MENU, self.MENU_ROOT + ".setPageNames", Pages)
-	endIf
-endFunction
-
-Bool function ShowMessage(String a_message, Bool a_withCancel, String a_acceptLabel, String a_cancelLabel)
-	if McmRecorder_Player.IsPlayingRecording()
-		return true ; Automatically accept every dialog without actually showing it :)
-	endIf
-
-	if _waitForMessage
-		self.Error("Called ShowMessage() while another message was already open")
-		return false
-	endIf
-	_waitForMessage = true
-	_messageResult = false
-	String[] params = new String[3]
-	params[0] = a_message
-	params[1] = a_acceptLabel
-	if a_withCancel
-		params[2] = a_cancelLabel
-	else
-		params[2] = ""
-	endIf
-	self.RegisterForModEvent("SKICP_messageDialogClosed", "OnMessageDialogClose")
-	if ! McmRecorder_Player.IsPlayingRecording()
-		ui.InvokeStringA(self.JOURNAL_MENU, self.MENU_ROOT + ".showMessageDialog", params)
-	endIf
-	while _waitForMessage
-		utility.WaitMenuMode(0.100000)
+		; Also clear state map as it's tied to the buffers
+		_stateOptionMap[i] = ""
+		i += 1
 	endWhile
-	self.UnregisterForModEvent("SKICP_messageDialogClosed")
-	return _messageResult
+
+	_cursorPosition	= 0
+	_cursorFillMode	= LEFT_TO_RIGHT
 endFunction
 
-string[] property MostRecentlyConfiguredMenuDialogOptions auto
-
-function SetMenuDialogOptions(String[] a_options)
-	MostRecentlyConfiguredMenuDialogOptions = a_options
-
-	if _state != self.STATE_MENU
-		self.Error("Cannot set menu dialog params while outside OnOptionMenuOpen()")
-		return 
+function SetOptionStrValue(int a_index, string a_strValue, bool a_noUpdate)
+	if (_state == STATE_RESET)
+		Error("Cannot modify option data while in OnPageReset()")
+		return
 	endIf
+
+	string menu = JOURNAL_MENU
+	string root = MENU_ROOT
 	if ! McmRecorder_Player.IsPlayingRecording()
-		ui.InvokeStringA(self.JOURNAL_MENU, self.MENU_ROOT + ".setMenuDialogOptions", a_options)
+		UI.SetInt(menu, root + ".optionCursorIndex", a_index)
+		UI.SetString(menu, root + ".optionCursor.strValue", a_strValue)
+	endif
+	if (!a_noUpdate) && !McmRecorder_Player.IsPlayingRecording()
+		UI.Invoke(menu, root + ".invalidateOptionData")
 	endIf
 endFunction
 
-function OnVersionUpdate(Int a_version)
-{Called when a version update of this script has been detected}
-
-	; Empty function
-endFunction
-
-function SetColorDialogDefaultColor(Int a_color)
-
-	if _state != self.STATE_COLOR
-		self.Error("Cannot set color dialog params while outside OnOptionColorOpen()")
-		return 
+function SetOptionNumValue(int a_index, float a_numValue, bool a_noUpdate)
+	if (_state == STATE_RESET)
+		Error("Cannot modify option data while in OnPageReset()")
+		return
 	endIf
-	_colorParams[1] = a_color
-endFunction
 
-function OnSliderAcceptST(Float a_value)
-{Called when a new slider state value has been accepted}
-
-	; Empty function
-endFunction
-
-function OnInputAcceptST(String a_input)
-{Called when a new text input has been accepted for this state option}
-
-	; Empty function
-endFunction
-
-function LoadCustomContent(String a_source, Float a_x, Float a_y)
-
-	Float[] params = new Float[2]
-	params[0] = a_x
-	params[1] = a_y
+	string menu = JOURNAL_MENU
+	string root = MENU_ROOT
 	if ! McmRecorder_Player.IsPlayingRecording()
-		ui.InvokeFloatA(self.JOURNAL_MENU, self.MENU_ROOT + ".setCustomContentParams", params)
-		ui.InvokeString(self.JOURNAL_MENU, self.MENU_ROOT + ".loadCustomContent", a_source)
+		UI.SetInt(menu, root + ".optionCursorIndex", a_index)
+		UI.SetFloat(menu, root + ".optionCursor.numValue", a_numValue)
+	endif
+	if (!a_noUpdate) && !McmRecorder_Player.IsPlayingRecording()
+		UI.Invoke(menu, root + ".invalidateOptionData")
 	endIf
 endFunction
 
-function RequestColorDialogData(Int a_index)
+function SetOptionValues(int a_index, string a_strValue, float a_numValue, bool a_noUpdate)
+	if (_state == STATE_RESET)
+		Error("Cannot modify option data while in OnPageReset()")
+		return
+	endIf
 
-	_activeOption = a_index + _currentPageNum * 256
+	string menu = JOURNAL_MENU
+	string root = MENU_ROOT
+	if ! McmRecorder_Player.IsPlayingRecording()
+		UI.SetInt(menu, root + ".optionCursorIndex", a_index)
+		UI.SetString(menu, root + ".optionCursor.strValue", a_strValue)
+		UI.SetFloat(menu, root + ".optionCursor.numValue", a_numValue)
+	endif
+	if (!a_noUpdate) && !McmRecorder_Player.IsPlayingRecording()
+		UI.Invoke(menu, root + ".invalidateOptionData")
+	endIf
+endFunction
+
+function RequestSliderDialogData(int a_index)
+	_activeOption = a_index + _currentPageNum * 0x100
+
+	; Defaults
+	_sliderParams[0] = 0
+	_sliderParams[1] = 0
+	_sliderParams[2] = 0
+	_sliderParams[3] = 1
+	_sliderParams[4] = 1
+
+	_state = STATE_SLIDER
+
+	string optionState = _stateOptionMap[a_index]
+	if (optionState != "")
+		string oldState = GetState()
+		gotoState(optionState)
+		OnSliderOpenST()
+		gotoState(oldState)
+	else
+		OnOptionSliderOpen(_activeOption)
+	endIf
+
+	_state = STATE_DEFAULT
+	if ! McmRecorder_Player.IsPlayingRecording()
+		UI.InvokeFloatA(JOURNAL_MENU, MENU_ROOT + ".setSliderDialogParams", _sliderParams)
+	endif
+endFunction
+
+function RequestMenuDialogData(int a_index)
+	_activeOption = a_index + _currentPageNum * 0x100
+
+	; Defaults
+	_menuParams[0] = -1
+	_menuParams[1] = -1
+
+	_state = STATE_MENU
+
+	string optionState = _stateOptionMap[a_index]
+	if (optionState != "")
+		string oldState = GetState()
+		gotoState(optionState)
+		OnMenuOpenST()
+		gotoState(oldState)
+	else
+		OnOptionMenuOpen(_activeOption)
+	endIf
+
+	_state = STATE_DEFAULT
+	if ! McmRecorder_Player.IsPlayingRecording()
+		UI.InvokeIntA(JOURNAL_MENU, MENU_ROOT + ".setMenuDialogParams", _menuParams)
+	endif
+endFunction
+
+function RequestColorDialogData(int a_index)
+	_activeOption = a_index + _currentPageNum * 0x100
+
+	; Defaults
 	_colorParams[0] = -1
 	_colorParams[1] = -1
-	_state = self.STATE_COLOR
-	String optionState = _stateOptionMap[a_index]
-	if optionState != ""
-		String oldState = self.GetState()
-		self.GotoState(optionState)
-		self.OnColorOpenST()
-		self.GotoState(oldState)
+
+	_state = STATE_COLOR
+
+	string optionState = _stateOptionMap[a_index]
+	if (optionState != "")
+		string oldState = GetState()
+		gotoState(optionState)
+		OnColorOpenST()
+		gotoState(oldState)
 	else
-		self.OnOptionColorOpen(_activeOption)
+		OnOptionColorOpen(_activeOption)
 	endIf
-	_state = self.STATE_DEFAULT
+
+	_state = STATE_DEFAULT
 	if ! McmRecorder_Player.IsPlayingRecording()
-		ui.InvokeIntA(self.JOURNAL_MENU, self.MENU_ROOT + ".setColorDialogParams", _colorParams)
-	endIf
+		UI.InvokeIntA(JOURNAL_MENU, MENU_ROOT + ".setColorDialogParams", _colorParams)
+	endif
 endFunction
 
-function SetSliderDialogInterval(Float a_value)
+function RequestInputDialogData(int a_index)
+	_activeOption = a_index + _currentPageNum * 0x100
 
-	if _state != self.STATE_SLIDER
-		self.Error("Cannot set slider dialog params while outside OnOptionSliderOpen()")
-		return 
-	endIf
-	_sliderParams[4] = a_value
-endFunction
+	; Defaults
+	_inputStartText = ""
 
-Int function AddColorOption(String a_text, Int a_color, Int a_flags)
+	_state = STATE_INPUT
 
-	return self.AddOption(self.OPTION_TYPE_COLOR, a_text, none, a_color as Float, a_flags)
-endFunction
-
-function SetColorOptionValueST(Int a_color, Bool a_noUpdate, String a_stateName)
-
-	Int index = self.GetStateOptionIndex(a_stateName)
-	if index < 0
-		self.Error("Cannot use SetColorOptionValueST outside a valid option state")
-		return 
-	endIf
-	self.SetColorOptionValue(index, a_color, a_noUpdate)
-endFunction
-
-function SetMenuOptionValueST(String a_value, Bool a_noUpdate, String a_stateName)
-
-	Int index = self.GetStateOptionIndex(a_stateName)
-	if index < 0
-		self.Error("Cannot use SetMenuOptionValueST outside a valid option state")
-		return 
-	endIf
-	self.SetMenuOptionValue(index, a_value, a_noUpdate)
-endFunction
-
-; Skipped compiler generated GetState
-
-Int function AddEmptyOption()
-
-	return self.AddOption(self.OPTION_TYPE_EMPTY, none, none, 0 as Float, 0)
-endFunction
-
-function SetMenuOptionValue(Int a_option, String a_value, Bool a_noUpdate)
-
-	Int index = a_option % 256
-	Int type = _optionFlagsBuf[index] % 256
-	if type != self.OPTION_TYPE_MENU
-		Int pageIdx = a_option / 256 - 1
-		if pageIdx != -1
-			self.Error("Option type mismatch. Expected menu option, page \"" + Pages[pageIdx] + "\", index " + index as String)
-		else
-			self.Error("Option type mismatch. Expected menu option, page \"\", index " + index as String)
-		endIf
-		return 
-	endIf
-	self.SetOptionStrValue(index, a_value, a_noUpdate)
-endFunction
-
-function SetMenuDialogDefaultIndex(Int a_value)
-
-	if _state != self.STATE_MENU
-		self.Error("Cannot set menu dialog params while outside OnOptionMenuOpen()")
-		return 
-	endIf
-	_menuParams[1] = a_value
-endFunction
-
-function AddTextOptionST(String a_stateName, String a_text, String a_value, Int a_flags)
-
-	self.AddOptionST(a_stateName, self.OPTION_TYPE_TEXT, a_text, a_value, 0 as Float, a_flags)
-endFunction
-
-function AddMenuOptionST(String a_stateName, String a_text, String a_value, Int a_flags)
-
-	self.AddOptionST(a_stateName, self.OPTION_TYPE_MENU, a_text, a_value, 0 as Float, a_flags)
-endFunction
-
-function OnColorAcceptST(Int a_color)
-{Called when a new color has been accepted for this state option}
-
-	; Empty function
-endFunction
-
-function OnOptionHighlight(Int a_option)
-{Called when highlighting an option}
-
-	; Empty function
-endFunction
-
-function OnOptionKeyMapChange(Int a_option, Int a_keyCode, String a_conflictControl, String a_conflictName)
-{Called when a key has been remapped}
-
-	; Empty function
-endFunction
-
-Int function AddTextOption(String a_text, String a_value, Int a_flags)
-
-	return self.AddOption(self.OPTION_TYPE_TEXT, a_text, a_value, 0 as Float, a_flags)
-endFunction
-
-function OnConfigInit()
-{Called when this config menu is initialized}
-
-	; Empty function
-endFunction
-
-function OnDefaultST()
-{Called when resetting a state option to its default value}
-
-	; Empty function
-endFunction
-
-Int function AddToggleOption(String a_text, Bool a_checked, Int a_flags)
-
-	return self.AddOption(self.OPTION_TYPE_TOGGLE, a_text, none, (a_checked as Int) as Float, a_flags)
-endFunction
-
-function SetSliderDialogStartValue(Float a_value)
-
-	if _state != self.STATE_SLIDER
-		self.Error("Cannot set slider dialog params while outside OnOptionSliderOpen()")
-		return 
-	endIf
-	_sliderParams[0] = a_value
-endFunction
-
-function SetCursorFillMode(Int a_fillMode)
-
-	if a_fillMode == self.LEFT_TO_RIGHT || a_fillMode == self.TOP_TO_BOTTOM
-		_cursorFillMode = a_fillMode
-	endIf
-endFunction
-
-function OnConfigOpen()
-{Called when this config menu is opened}
-
-	; Empty function
-endFunction
-
-function RemapKey(Int a_index, Int a_keyCode, String a_conflictControl, String a_conflictName)
-
-	String optionState = _stateOptionMap[a_index]
-	if optionState != ""
-		String oldState = self.GetState()
-		self.GotoState(optionState)
-		self.OnKeyMapChangeST(a_keyCode, a_conflictControl, a_conflictName)
-		self.GotoState(oldState)
-		McmRecorder_Recorder.RecordAction(self, ModName, PageNameOrDefault, "keymap", (a_index + _currentPageNum * 256), stateName = optionState, recordOptionType = true, fltValue = a_keyCode, recordFloatValue = true)
+	string optionState = _stateOptionMap[a_index]
+	if (optionState != "")
+		string oldState = GetState()
+		gotoState(optionState)
+		OnInputOpenST()
+		gotoState(oldState)
 	else
-		Int option = a_index + _currentPageNum * 256
-		self.OnOptionKeyMapChange(option, a_keyCode, a_conflictControl, a_conflictName)
-		McmRecorder_Recorder.RecordAction(self, ModName, PageNameOrDefault, "keymap", option, recordOptionType = true, fltValue = a_keyCode, recordFloatValue = true)
+		OnOptionInputOpen(_activeOption)
+	endIf
+
+	_state = STATE_DEFAULT
+	if ! McmRecorder_Player.IsPlayingRecording()
+		UI.InvokeString(JOURNAL_MENU, MENU_ROOT + ".setInputDialogParams", _inputStartText)
+	endif
+endFunction
+
+function SetSliderValue(float a_value)
+	string optionState = _stateOptionMap[_activeOption % 0x100]
+	if (optionState != "")
+		string oldState = GetState()
+		gotoState(optionState)
+		OnSliderAcceptST(a_value)
+		gotoState(oldState)
+	else
+		OnOptionSliderAccept(_activeOption, a_value)
+	endIf
+	_activeOption = -1
+endFunction
+
+function SetMenuIndex(int a_index)
+	string optionState = _stateOptionMap[_activeOption % 0x100]
+	if (optionState != "")
+		string oldState = GetState()
+		gotoState(optionState)
+		OnMenuAcceptST(a_index)
+		gotoState(oldState)
+		McmRecorder_Recorder.RecordAction(self, ModName, _currentPage, "menu", _activeOption, stateName = optionState, fltValue = a_index, recordFloatValue = true, recordOptionType = true, menuOptions = MostRecentlyConfiguredMenuDialogOptions)
+	else
+		OnOptionMenuAccept(_activeOption, a_index)
+		McmRecorder_Recorder.RecordAction(self, ModName, _currentPage, "menu", _activeOption, fltValue = a_index, recordFloatValue = true, recordOptionType = true, menuOptions = MostRecentlyConfiguredMenuDialogOptions)
+	endIf
+	_activeOption = -1
+endFunction
+
+function SetColorValue(int a_color)
+	string optionState = _stateOptionMap[_activeOption % 0x100]
+	if (optionState != "")
+		string oldState = GetState()
+		gotoState(optionState)
+		OnColorAcceptST(a_color)
+		gotoState(oldState)
+	else
+		OnOptionColorAccept(_activeOption, a_color)
+	endIf
+	_activeOption = -1
+endFunction
+
+function SetInputText(string a_text)
+	string optionState = _stateOptionMap[_activeOption % 0x100]
+	if (optionState != "")
+		string oldState = GetState()
+		gotoState(optionState)
+		OnInputAcceptST(a_text)
+		gotoState(oldState)
+		McmRecorder_Recorder.RecordAction(self, ModName, _currentPage, "input", _activeOption, strValue = a_text, recordStringValue = true, recordOptionType = true)
+	else
+		OnOptionInputAccept(_activeOption, a_text)
+		McmRecorder_Recorder.RecordAction(self, ModName, _currentPage, "input", _activeOption, strValue = a_text, recordStringValue = true, recordOptionType = true)
+	endIf
+	_activeOption = -1
+endFunction
+
+function SelectOption(int a_index)
+	string optionState = _stateOptionMap[a_index]
+	if (optionState != "")
+		string oldState = GetState()
+		gotoState(optionState)
+		OnSelectST()
+		gotoState(oldState)
+	else
+		int option = a_index + _currentPageNum * 0x100
+		OnOptionSelect(option)
 	endIf
 endFunction
 
-function SetToggleOptionValue(Int a_option, Bool a_checked, Bool a_noUpdate)
+function ResetOption(int a_index)
+	string optionState = _stateOptionMap[a_index]
+	if (optionState != "")
+		string oldState = GetState()
+		gotoState(optionState)
+		OnDefaultST()
+		gotoState(oldState)
+	else
+		int option = a_index + _currentPageNum * 0x100
+		OnOptionDefault(option)
+	endIf
+endFunction
 
-	Int index = a_option % 256
-	Int type = _optionFlagsBuf[index] % 256
-	if type != self.OPTION_TYPE_TOGGLE
-		Int pageIdx = a_option / 256 - 1
-		if pageIdx != -1
-			self.Error("Option type mismatch. Expected toggle option, page \"" + Pages[pageIdx] + "\", index " + index as String)
+function HighlightOption(int a_index)
+	_infoText = ""
+
+	if (a_index != -1)
+		string optionState = _stateOptionMap[a_index]
+		if (optionState != "")
+			string oldState = GetState()
+			gotoState(optionState)
+			OnHighlightST()
+			gotoState(oldState)
 		else
-			self.Error("Option type mismatch. Expected toggle option, page \"\", index " + index as String)
+			int option = a_index + _currentPageNum * 0x100
+			OnOptionHighlight(option)
 		endIf
-		return 
 	endIf
-	self.SetOptionNumValue(index, (a_checked as Int) as Float, a_noUpdate)
+	
+	if ! McmRecorder_Player.IsPlayingRecording()
+		UI.InvokeString(JOURNAL_MENU, MENU_ROOT + ".setInfoText", _infoText)
+	endif
 endFunction
 
-Int function AddOption(Int a_optionType, String a_text, String a_strValue, Float a_numValue, Int a_flags, string stateName = "")
-	if _state != self.STATE_RESET
-		self.Error("Cannot add option " + a_text + " outside of OnPageReset()")
-		return -1
+function RemapKey(int a_index, int a_keyCode, string a_conflictControl, string a_conflictName)
+	string optionState = _stateOptionMap[a_index]
+	if (optionState != "")
+		string oldState = GetState()
+		gotoState(optionState)
+		OnKeyMapChangeST(a_keyCode, a_conflictControl, a_conflictName)
+		gotoState(oldState)
+	else
+		int option = a_index + _currentPageNum * 0x100
+		OnOptionKeyMapChange(option, a_keyCode, a_conflictControl, a_conflictName)
 	endIf
-	Int pos = _cursorPosition
-	if pos == -1
-		return -1
-	endIf
-
-	_optionFlagsBuf[pos] = a_optionType + a_flags * 256
-	_textBuf[pos] = a_text
-	_strValueBuf[pos] = a_strValue
-	_numValueBuf[pos] = a_numValue
-	_cursorPosition += _cursorFillMode
-	if _cursorPosition >= 128
-		_cursorPosition = -1
-	endIf
-
-	int optionId = pos + _currentPageNum * 256
-
-	string optionTypeName = McmRecorder_McmFields.GetOptionTypeName(a_optionType)
-	McmRecorder_McmFields.TrackField(    \
-		modName    = ModName,            \
-		pageName   = PageNameOrDefault,  \
-		optionType = optionTypeName,     \
-		optionId   = optionId,           \
-		text       = a_text,             \
-		strValue   = a_strValue,         \
-		fltValue   = a_numValue,         \
-		stateName  = stateName           \
-	)
-	return optionId
-endFunction
-
-function CloseConfig()
-
-	self.OnConfigClose()
-	self.ClearOptionBuffers()
-	_waitForMessage = false
-	_optionFlagsBuf = new Int[1]
-	_textBuf = new String[1]
-	_strValueBuf = new String[1]
-	_numValueBuf = new Float[1]
-	_stateOptionMap = new String[1]
-endFunction
-
-function OnOptionColorAccept(Int a_option, Int a_color)
-{Called when a new color has been accepted}
-
-	; Empty function
-endFunction
-
-function OnMenuAcceptST(Int a_index)
-{Called when a menu entry has been accepted for this state option}
-
-	; Empty function
-endFunction
-
-Int function AddSliderOption(String a_text, Float a_value, String a_formatString, Int a_flags)
-
-	return self.AddOption(self.OPTION_TYPE_SLIDER, a_text, a_formatString, a_value, a_flags)
-endFunction
-
-function OnOptionDefault(Int a_option)
-{Called when resetting an option to its default value}
-
-	; Empty function
-endFunction
-
-function AddColorOptionST(String a_stateName, String a_text, Int a_color, Int a_flags)
-
-	self.AddOptionST(a_stateName, self.OPTION_TYPE_COLOR, a_text, none, a_color as Float, a_flags)
-endFunction
-
-function SetCursorPosition(Int a_position)
-
-	if a_position < 128
-		_cursorPosition = a_position
-	endIf
-endFunction
-
-Int function AddMenuOption(String a_text, String a_value, Int a_flags)
-
-	return self.AddOption(self.OPTION_TYPE_MENU, a_text, a_value, 0 as Float, a_flags)
-endFunction
-
-function OnOptionInputAccept(Int a_option, String a_input)
-{Called when a new text input has been accepted}
-
-	; Empty function
-endFunction
-
-function SetToggleOptionValueST(Bool a_checked, Bool a_noUpdate, String a_stateName)
-
-	Int index = self.GetStateOptionIndex(a_stateName)
-	if index < 0
-		self.Error("Cannot use SetToggleOptionValueST outside a valid option state")
-		return 
-	endIf
-	self.SetToggleOptionValue(index, a_checked, a_noUpdate)
-endFunction
-
-function OnOptionMenuOpen(Int a_option)
-{Called when a menu option has been selected}
-
-	; Empty function
-endFunction
-
-function SetColorOptionValue(Int a_option, Int a_color, Bool a_noUpdate)
-
-	Int index = a_option % 256
-	Int type = _optionFlagsBuf[index] % 256
-	if type != self.OPTION_TYPE_COLOR
-		Int pageIdx = a_option / 256 - 1
-		if pageIdx != -1
-			self.Error("Option type mismatch. Expected color option, page \"" + Pages[pageIdx] + "\", index " + index as String)
-		else
-			self.Error("Option type mismatch. Expected color option, page \"\", index " + index as String)
-		endIf
-		return 
-	endIf
-	self.SetOptionNumValue(index, a_color as Float, a_noUpdate)
 endFunction
